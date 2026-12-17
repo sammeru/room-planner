@@ -1,5 +1,6 @@
 import { FRONT, freePlace, randomPlace, rnd, snap, wallLength, xf } from './geometry';
-import { cost } from './scoring';
+import { roleOf, type Role } from './catalog';
+import { byRole, cost, rugAnchor } from './scoring';
 import type { Ctx, Item, Placement } from './types';
 
 export interface Candidate { P: Placement[]; c: number }
@@ -7,17 +8,23 @@ export interface Candidate { P: Placement[]; c: number }
 /** A placement that tends to suit this kind of piece, or null to fall back to a random move. */
 function target(it: Item, i: number, Q: Placement[], C: Ctx): Placement | null {
   const its = C.its;
-  const find = (k: string) => {
+  const find = (role: Role) => {
     const a: number[] = [];
-    its.forEach((t, j) => { if (t.kind === k && j !== i) a.push(j); });
+    its.forEach((t, j) => { if (roleOf(t) === role && j !== i) a.push(j); });
     return a.length ? a[rnd(a.length)] : -1;
   };
   const side = () => (Math.random() < 0.5 ? -1 : 1);
-  switch (it.kind) {
+  switch (roleOf(it)) {
     case 'nightstand': {
       const b = find('bed');
       if (b < 0 || Q[b].s < 0 || Q[b].t === undefined) return null;
       return snap(it, Q[b].s, Q[b].t! + side() * (its[b].w / 2 + it.w / 2 + 3), C);
+    }
+    case 'footbench': {
+      const b = find('bed');
+      if (b < 0) return null;
+      const pt = xf(Q[b], 0, its[b].d / 2 + it.d / 2 + 5);
+      return freePlace(it, pt[0], pt[1], Q[b].r, C);
     }
     case 'coffee': {
       const s = find('sofa');
@@ -30,16 +37,28 @@ function target(it: Item, i: number, Q: Placement[], C: Ctx): Placement | null {
       if (s < 0 || Q[s].s < 0 || Q[s].t === undefined) return null;
       return snap(it, (Q[s].s + 2) % 4, Q[s].t!, C);
     }
-    case 'armchair': {
+    case 'seat': {
       let t = find('coffee');
       if (t < 0) t = find('sofa');
       if (t < 0) return null;
       const T = its[t], q = Q[t];
-      const pt = xf(q, side() * (T.w / 2 + 55 + it.d / 2), T.kind === 'sofa' ? T.d / 2 + 60 : 0);
+      const pt = xf(q, side() * (T.w / 2 + 55 + it.d / 2), roleOf(T) === 'sofa' ? T.d / 2 + 60 : 0);
       const vx = q.x - pt[0], vy = q.y - pt[1];
       let r = 0, bd = -1e9;
       for (let k = 0; k < 4; k++) { const d = FRONT[k][0] * vx + FRONT[k][1] * vy; if (d > bd) { bd = d; r = k; } }
       return freePlace(it, pt[0], pt[1], r, C);
+    }
+    case 'beside': {
+      let s = find('sofa');
+      if (s < 0 || Math.random() < 0.4) s = find('seat');
+      if (s < 0) s = find('bed');
+      if (s < 0) return null;
+      const S = its[s], pt = xf(Q[s], side() * (S.w / 2 + it.w / 2 + 5), roleOf(S) === 'bed' ? -S.d / 2 + it.d / 2 : 0);
+      return freePlace(it, pt[0], pt[1], Q[s].r, C);
+    }
+    case 'rug': {
+      const a = rugAnchor(Q, C, byRole(C));
+      return freePlace(it, a.x, a.y, a.r, C);
     }
     case 'desk': {
       if (!C.wins.length) return null;
@@ -50,8 +69,8 @@ function target(it: Item, i: number, Q: Placement[], C: Ctx): Placement | null {
       const s = rnd(4);
       return snap(it, s, wallLength(s, C.W, C.H) / 2, C);
     }
-    case 'plant': case 'lamp':
-      return freePlace(it, Math.random() < 0.5 ? 0 : C.W, Math.random() < 0.5 ? 0 : C.H, 0, C);
+    case 'corner':
+      return freePlace(it, Math.random() < 0.5 ? 0 : C.W, Math.random() < 0.5 ? 0 : C.H, rnd(4), C);
   }
   return null;
 }

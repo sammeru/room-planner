@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeItem, preset } from '../catalog';
+import { CATALOG, KINDS, ROOM_TYPES, catalogCount, fitOpenings, makeItem, preset } from '../catalog';
 import { freePlace, makeCtx, rectOf, snap, snapNearest, xf } from '../geometry';
 import { anneal, layoutDistance, pickDiverse } from '../optimizer';
 import { guessKind, parseDims } from '../parseDims';
@@ -43,13 +43,13 @@ describe('scoring', () => {
 
 describe('optimizer', () => {
   it('finds clash-free layouts for each preset', () => {
-    for (const name of ['bed', 'living', 'studio'] as const) {
+    for (const name of ROOM_TYPES.filter(t => t.items.length).map(t => t.id)) {
       const C = makeCtx(preset(name));
       const runs = Array.from({ length: 6 }, () => anneal(C, 2500));
       const best = pickDiverse(runs, 1)[0];
       expect(explain(best.P, C).hard, name).toBe(0);
     }
-  });
+  }, 60000);
 
   it('keeps picked layouts apart from each other', () => {
     const C = makeCtx(preset('bed'));
@@ -80,5 +80,38 @@ describe('units', () => {
     expect(fmt(45, 'cm')).toBe('45 cm');
     expect(fmt(160, 'cm')).toBe('1.6 m');
     expect(fmt(160, 'in')).toBe('5′ 3″');
+  });
+});
+
+describe('catalogue', () => {
+  it('has lots of uniquely named pieces with sane sizes and known kinds', () => {
+    const names = CATALOG.flatMap(([, l]) => l.map(e => e[0]));
+    expect(catalogCount).toBeGreaterThan(200);
+    expect(new Set(names).size).toBe(names.length);
+    for (const [, l] of CATALOG) for (const [n, k, w, d] of l) {
+      expect(KINDS[k], n).toBeDefined();
+      expect(w, n).toBeGreaterThan(0);
+      expect(d, n).toBeGreaterThan(0);
+    }
+  });
+
+  it('builds every room type from catalogue entries', () => {
+    for (const t of ROOM_TYPES) expect(preset(t.id).items.map(i => i.name), t.id).toEqual(t.items);
+  });
+
+  it('keeps doors and windows on their walls when a room shrinks', () => {
+    const p = fitOpenings({ ...preset('living'), room: { W: 200, H: 250 } });
+    for (const o of [...p.doors, ...p.windows]) expect(o.off + o.w).toBeLessThanOrEqual(o.wall % 2 ? 250 : 200);
+  });
+});
+
+describe('rugs', () => {
+  it('may lie under furniture without counting as a clash', () => {
+    const p = preset('empty');
+    p.items = [makeItem(p, 'Rug', 'rug', 200, 300), makeItem(p, 'Coffee table', 'coffee', 110, 60)];
+    const C = makeCtx(p);
+    const E = explain([freePlace(p.items[0], 200, 225, 0, C), freePlace(p.items[1], 200, 225, 0, C)], C);
+    expect(E.hard).toBe(0);
+    expect(E.notes.some(([g, t]) => g && t.includes('anchors the room'))).toBe(true);
   });
 });

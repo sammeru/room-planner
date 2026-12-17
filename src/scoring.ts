@@ -1,4 +1,4 @@
-import { KINDS } from './catalog';
+import { KINDS, roleOf, type Role } from './catalog';
 import { FRONT, WALL_NAMES, accessPoints, area, overlap, rectOf, wallPoint, xf, zones } from './geometry';
 import type { Ctx, Evaluation, Note, Placement } from './types';
 import { fmt } from './units';
@@ -12,21 +12,41 @@ export const cost = (P: Placement[], C: Ctx) => run(P, C, false).cost;
 /** Cost plus the clashes, sub-scores and plain-language notes behind it. */
 export const explain = (P: Placement[], C: Ctx) => run(P, C, true);
 
+/** Where a rug looks best: under the seating group, the lower part of a bed, or a table. */
+export function rugAnchor(P: Placement[], C: Ctx, by: Record<Role, number[]>): { x: number; y: number; r: number } {
+  const its = C.its;
+  const c = by.coffee[0], s = by.sofa[0], b = by.bed[0], t = by.table[0];
+  if (c !== undefined) return { x: P[c].x, y: P[c].y, r: s !== undefined ? P[s].r : P[c].r };
+  if (s !== undefined) { const q = xf(P[s], 0, its[s].d / 2 + 80); return { x: q[0], y: q[1], r: P[s].r }; }
+  if (b !== undefined) { const q = xf(P[b], 0, its[b].d * 0.3); return { x: q[0], y: q[1], r: P[b].r }; }
+  if (t !== undefined) return { x: P[t].x, y: P[t].y, r: P[t].r };
+  return { x: C.W / 2, y: C.H / 2, r: C.W >= C.H ? 1 : 0 };
+}
+
+export function byRole(C: Ctx): Record<Role, number[]> {
+  const out = { bed: [], nightstand: [], desk: [], sofa: [], tv: [], coffee: [], seat: [], beside: [], corner: [], footbench: [], rug: [], table: [], none: [] } as Record<Role, number[]>;
+  C.its.forEach((it, i) => out[roleOf(it)].push(i));
+  return out;
+}
+
 function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
   const its = C.its, n = its.length, W = C.W, H = C.H;
   const room: [number, number, number, number] = [0, 0, W, H];
   const R = P.map((p, i) => rectOf(its[i], p));
+  const flat = its.map(it => !!it.flat);
   const N: Note[] = [], bad = new Set<number>();
   const note = (g: boolean, t: string) => { if (detail) N.push([g, t]); };
   const f = (cm: number) => fmt(cm, C.unit);
   let hard = 0, clr = 0, fun = 0, aes = 0;
 
-  // Hard rules: inside the room, no overlaps, door swing clear, tall pieces off windows.
+  // Hard rules: inside the room, no overlaps, door swing clear, tall pieces off windows. Rugs may sit under things.
   for (let i = 0; i < n; i++) {
     const r = R[i], it = its[i], p = P[i];
     const out = area(r) - overlap(r, room);
     if (out > 1) { hard += out / 400; bad.add(i); note(false, `${it.name} doesn't fit in the room`); }
+    if (flat[i]) continue;
     for (let j = i + 1; j < n; j++) {
+      if (flat[j]) continue;
       const o = overlap(r, R[j]);
       if (o > 1) { hard += o / 400; bad.add(i); bad.add(j); note(false, `${it.name} overlaps ${its[j].name}`); }
     }
@@ -42,35 +62,36 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
 
   // Clearances: room to open, sit at, or get into each piece.
   for (let i = 0; i < n; i++) {
+    if (flat[i]) continue;
     const it = its[i];
     for (const [z, wt] of zones(it, P[i])) {
       const oz = area(z) - overlap(z, room);
       if (oz > 1) clr += (oz * wt) / 3000;
-      for (let j = 0; j < n; j++) if (j !== i) {
+      for (let j = 0; j < n; j++) if (j !== i && !flat[j]) {
         const o = overlap(z, R[j]);
         if (o > 1) {
           clr += (o * wt) / 1500;
-          if (o > 500 && wt >= 1) note(false, `${its[j].name} crowds the space ${it.kind === 'bed' ? 'around' : 'in front of'} ${it.name}`);
+          if (o > 500 && wt >= 1) note(false, `${its[j].name} crowds the space ${roleOf(it) === 'bed' ? 'around' : 'in front of'} ${it.name}`);
         }
       }
     }
   }
 
   // Function: pieces that belong together.
-  const idx = (k: string) => { const a: number[] = []; its.forEach((t, i) => { if (t.kind === k) a.push(i); }); return a; };
-  const beds = idx('bed'), sofas = idx('sofa'), coffees = idx('coffee'), tvs = idx('tv');
+  const by = byRole(C);
+  const { bed: beds, sofa: sofas, coffee: coffees, tv: tvs } = by;
+  const dist = (i: number, x: number, y: number) => Math.hypot(P[i].x - x, P[i].y - y);
 
   const spots: { b: number; sg: number; used: boolean }[] = [];
   for (const b of beds) for (const sg of [-1, 1]) spots.push({ b, sg, used: false });
-  for (const i of idx('nightstand')) {
+  for (const i of by.nightstand) {
     if (!spots.length) break;
-    const it = its[i], p = P[i];
+    const it = its[i];
     let best = 1e9, bs: (typeof spots)[number] | null = null;
     for (const sp of spots) {
       if (sp.used) continue;
-      const B = its[sp.b], q = P[sp.b];
-      const pt = xf(q, sp.sg * (B.w / 2 + it.w / 2 + 3), -B.d / 2 + it.d / 2);
-      const dd = Math.hypot(pt[0] - p.x, pt[1] - p.y);
+      const B = its[sp.b], pt = xf(P[sp.b], sp.sg * (B.w / 2 + it.w / 2 + 3), -B.d / 2 + it.d / 2);
+      const dd = dist(i, pt[0], pt[1]);
       if (dd < best) { best = dd; bs = sp; }
     }
     if (bs) {
@@ -81,10 +102,20 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
     }
   }
 
-  if (C.wins.length) for (const i of idx('desk')) {
-    const p = P[i];
+  for (const i of by.footbench) {
+    if (!beds.length) break;
+    let best = 1e9;
+    for (const b of beds) {
+      const pt = xf(P[b], 0, its[b].d / 2 + its[i].d / 2 + 5);
+      best = Math.min(best, dist(i, pt[0], pt[1]) + ((P[i].r - P[b].r) % 2 ? 40 : 0));
+    }
+    fun += Math.min(3, best / 60);
+    if (best < 20) note(true, `${its[i].name} sits neatly at the foot of the bed`);
+  }
+
+  if (C.wins.length) for (const i of by.desk) {
     let m = 1e9;
-    for (const w of C.wins) { const c = wallPoint(w.wall, w.off + w.w / 2, 0, W, H); m = Math.min(m, Math.hypot(c[0] - p.x, c[1] - p.y)); }
+    for (const w of C.wins) { const c = wallPoint(w.wall, w.off + w.w / 2, 0, W, H); m = Math.min(m, dist(i, c[0], c[1])); }
     fun += m / 200;
     if (m < 160) note(true, `${its[i].name} gets daylight, ${f(m)} from a window`);
   }
@@ -94,8 +125,7 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
       let best = 1e9;
       for (const s of sofas) {
         const q = P[s], pt = xf(q, 0, its[s].d / 2 + 40 + its[i].d / 2);
-        const dd = Math.hypot(pt[0] - P[i].x, pt[1] - P[i].y) + ((P[i].r - q.r) % 2 ? 60 : 0);
-        if (dd < best) best = dd;
+        best = Math.min(best, dist(i, pt[0], pt[1]) + ((P[i].r - q.r) % 2 && !its[i].round ? 60 : 0));
       }
       fun += Math.min(4, best / 50);
       if (best < 20) note(true, `${its[i].name} sits an easy reach from the sofa`);
@@ -111,23 +141,30 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
   }
 
   const hub = coffees[0] ?? sofas[0] ?? tvs[0];
-  if (hub !== undefined) for (const i of idx('armchair')) {
+  if (hub !== undefined) for (const i of by.seat) {
     const q = P[hub], p = P[i], vx = q.x - p.x, vy = q.y - p.y, dd = Math.hypot(vx, vy) || 1;
     const fc = (FRONT[p.r][0] * vx + FRONT[p.r][1] * vy) / dd;
-    fun += Math.max(0, dd - 170) / 80 + (1 - fc) * 0.8;
+    fun += Math.max(0, dd - 170) / 80 + (its[i].round ? 0 : (1 - fc) * 0.8);
     if (dd < 190 && fc > 0.7) note(true, `${its[i].name} joins the seating group`);
   }
 
-  const seats = [...beds, ...sofas, ...idx('armchair')];
-  for (const i of idx('lamp')) {
-    const p = P[i];
+  const seats = [...beds, ...sofas, ...by.seat];
+  for (const i of by.beside) {
     let m = 1e9;
-    for (const s of seats) m = Math.min(m, Math.hypot(P[s].x - p.x, P[s].y - p.y) - Math.max(its[s].w, its[s].d) / 2);
+    for (const s of seats) m = Math.min(m, dist(i, P[s].x, P[s].y) - Math.max(its[s].w, its[s].d) / 2);
     if (m < 1e9) fun += Math.max(0, m - 20) / 150;
   }
-  for (const i of idx('plant')) {
+  for (const i of by.corner) {
     const p = P[i];
     fun += Math.min(Math.hypot(p.x, p.y), Math.hypot(W - p.x, p.y), Math.hypot(p.x, H - p.y), Math.hypot(W - p.x, H - p.y)) / 250;
+  }
+  if (by.rug.length) {
+    const a = rugAnchor(P, C, by);
+    for (const i of by.rug) {
+      const dd = dist(i, a.x, a.y);
+      fun += dd / 150 + ((P[i].r - a.r) % 2 && !its[i].round ? 0.4 : 0);
+      if (dd < 30) note(true, `${its[i].name} anchors the room`);
+    }
   }
   for (const b of beds) {
     const p = P[b], B = its[b];
@@ -140,7 +177,11 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
 
   // Look: visual balance, anchor pieces centred, no awkward slivers.
   let sw = 0, cx = 0, cy = 0;
-  for (let i = 0; i < n; i++) { const a = area(R[i]) * (its[i].tall ? 1.6 : 1); sw += a; cx += P[i].x * a; cy += P[i].y * a; }
+  for (let i = 0; i < n; i++) {
+    if (flat[i]) continue;
+    const a = area(R[i]) * (its[i].tall ? 1.6 : 1);
+    sw += a; cx += P[i].x * a; cy += P[i].y * a;
+  }
   const bal = sw ? Math.hypot(cx / sw - W / 2, cy / sw - H / 2) / Math.hypot(W / 2, H / 2) : 0;
   aes += bal * 4;
   if (bal < 0.12) note(true, 'Visual weight is spread evenly');
@@ -176,7 +217,7 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) A[j * nx + i] = 1;
   };
   mark(blk, -1e4, -1e4, m, 1e4); mark(blk, W - m, -1e4, 1e4, 1e4); mark(blk, -1e4, -1e4, 1e4, m); mark(blk, -1e4, H - m, 1e4, 1e4);
-  for (const r of R) { mark(occ, r[0], r[1], r[2], r[3]); mark(blk, r[0] - m, r[1] - m, r[2] + m, r[3] + m); }
+  R.forEach((r, i) => { if (!flat[i]) { mark(occ, r[0], r[1], r[2], r[3]); mark(blk, r[0] - m, r[1] - m, r[2] + m, r[3] + m); } });
 
   const seen = new Uint8Array(nx * ny), q = new Int32Array(nx * ny);
   let qt = 0, qh = 0, doorBlocked = 0;
@@ -196,7 +237,7 @@ function run(P: Placement[], C: Ctx, detail: boolean): Evaluation {
   let unreachable = 0;
   for (let i = 0; i < n; i++) {
     const it = its[i];
-    if (KINDS[it.kind]?.noAccess) continue;
+    if (flat[i] || KINDS[it.kind]?.noAccess) continue;
     let ok = false;
     for (const [x, y] of accessPoints(it, P[i])) {
       const ci = Math.floor(x / c), cj = Math.floor(y / c);

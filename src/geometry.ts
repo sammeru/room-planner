@@ -1,3 +1,4 @@
+import { roleOf } from './catalog';
 import type { Ctx, Door, Item, Placement, Project, Rect } from './types';
 
 /** Front-facing unit vector for each rotation (y grows downward). */
@@ -89,7 +90,7 @@ export function randomPlace(it: Item, C: Pick<Ctx, 'W' | 'H'>): Placement {
 /** Space that must stay clear to use an item, with a weight. */
 export function zones(it: Item, p: Placement): [Rect, number][] {
   const w = it.w / 2, d = it.d / 2;
-  if (it.kind === 'bed') {
+  if (roleOf(it) === 'bed') {
     const c = it.front || 60;
     // Sides start 50 cm from the head so nightstands may sit there.
     return [[lr(p, -w - c, -w, -d + 50, d), 0.5], [lr(p, w, w + c, -d + 50, d), 0.5], [lr(p, -w, w, d, d + c), 1]];
@@ -105,7 +106,7 @@ export function zones(it: Item, p: Placement): [Rect, number][] {
 /** Points a person must be able to stand at to use an item; any one will do. */
 export function accessPoints(it: Item, p: Placement): [number, number][] {
   const w = it.w / 2, d = it.d / 2;
-  if (it.kind === 'bed') return [xf(p, -w - 35, 0), xf(p, w + 35, 0), xf(p, 0, d + 35)];
+  if (roleOf(it) === 'bed') return [xf(p, -w - 35, 0), xf(p, w + 35, 0), xf(p, 0, d + 35)];
   if (it.around) return [xf(p, 0, d + 35), xf(p, 0, -d - 35), xf(p, w + 35, 0), xf(p, -w - 35, 0)];
   return [xf(p, 0, d + 35)];
 }

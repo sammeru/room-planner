@@ -1,6 +1,7 @@
 export type Kind =
-  | 'bed' | 'nightstand' | 'wardrobe' | 'bookshelf' | 'dresser' | 'desk' | 'sofa'
-  | 'tv' | 'coffee' | 'armchair' | 'dining' | 'lamp' | 'plant' | 'other';
+  | 'bed' | 'bunk' | 'crib' | 'nightstand' | 'wardrobe' | 'bookshelf' | 'dresser' | 'desk' | 'sofa'
+  | 'tv' | 'coffee' | 'side' | 'armchair' | 'chair' | 'pouf' | 'bench' | 'bedbench' | 'dining'
+  | 'lamp' | 'plant' | 'decor' | 'rug' | 'piano' | 'equipment' | 'game' | 'appliance' | 'bath' | 'other';
 
 export type Unit = 'cm' | 'in';
 
@@ -21,6 +22,10 @@ export interface Item {
   front: number;
   /** Clear space needed on every side (dining tables). */
   around: number;
+  /** Drawn as a circle or ellipse. */
+  round?: boolean;
+  /** Lies flat on the floor (rugs): others may stand on it. */
+  flat?: boolean;
 }
 
 /** A door or window. Wall 0 top, 1 right, 2 bottom, 3 left. */
