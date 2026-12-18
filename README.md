@@ -5,6 +5,15 @@ thousands of arrangements and shows the six best, scored for open space,
 walkways, function and look. You can then drag pieces around, rotate them and
 see the score update.
 
+Try it: https://claude.ai/artifact/TWhFV2YKbNKSE2XnFem11P
+
+- **Furniture**: over 300 catalogue pieces in 19 groups, from beds and sofas to pianos, rowing machines,
+  aquariums and cat trees, plus custom pieces and sizes pasted from product pages.
+- **Rooms**: 12 room types with starter furniture, and 12 room sizes from a 2.4 m × 2.7 m box room to a loft.
+- **Appearance** (Settings): light, dark or system mode, 10 colour schemes, 12 font pairings, floor styles,
+  furniture colours, labels, sizes and grid. The default look is Berry colours with Bookish fonts
+  (Libre Baskerville and Source Serif 4) in light mode.
+
 ## Run it
 
 ```bash
@@ -25,7 +34,8 @@ npm run build      # static site in dist/, works from any folder
 | `src/optimizer.ts` | Simulated annealing with furniture-aware moves; picks diverse winners. |
 | `src/optimizer.worker.ts`, `src/search.ts` | Run restarts across up to 4 Web Workers so the page stays responsive. |
 | `src/parseDims.ts` | Reads sizes pasted from product pages (cm, mm, inches with fractions). |
-| `src/components/` | The sidebar form, the SVG floor plan (with dragging) and the results. |
+| `src/settings.ts` | Appearance options and defaults, applied through CSS variables; saved in localStorage. |
+| `src/components/` | The sidebar form, the furniture picker, settings, the SVG floor plan (with dragging) and the results. |
 
 ### Scoring
 
@@ -45,7 +55,7 @@ The priority slider trades the Space weight against the Look weight.
 ## Limits and next steps
 
 - Rectangular rooms only; L-shaped rooms need a polygon outline and a point-in-polygon grid.
-- Pieces are placed square to the walls; no corner sofas or rugs yet.
+- Pieces are placed square to the walls; corner sofas are drawn as rectangles.
 - No heights except the "tall" flag; a 3D view would need them.
 - Store data: IKEA and most retailers have no public product API, so sizes come from the catalogue,
   manual entry, or text pasted from a product page.
