@@ -55,7 +55,7 @@ The priority slider trades the Space weight against the Look weight.
 ## Limits and next steps
 
 - Rectangular rooms only; L-shaped rooms need a polygon outline and a point-in-polygon grid.
-- Pieces are placed square to the walls; corner sofas are drawn as rectangles.
+- Pieces are placed square to the walls, and every piece is a rectangle or a circle, so there are no L-shaped corner sofas yet.
 - No heights except the "tall" flag; a 3D view would need them.
 - Store data: IKEA and most retailers have no public product API, so sizes come from the catalogue,
   manual entry, or text pasted from a product page.
