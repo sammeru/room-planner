@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROOM_TYPES, preset } from './catalog';
 import { Icon } from './components/Icon';
 import { Picker } from './components/Picker';
@@ -10,11 +10,15 @@ import { freePlace, makeCtx, snap } from './geometry';
 import { layoutDistance } from './optimizer';
 import { explain } from './scoring';
 import { search } from './search';
-import { applySettings, floorOf, loadSettings, paletteOf, saveSettings, type Settings } from './settings';
+import { applySettings, floorOf, loadSettings, paletteOf, saveSettings, schemeOf, type Settings } from './settings';
 import type { Item, Layout, Placement, Project } from './types';
 import { fmt } from './units';
 
 const STORE = 'room-planner-app-v1';
+const VIEW_KEY = 'room-planner-view';
+
+// three.js is large, so the 3D view loads only when it is first opened.
+const View3D = lazy(() => import('./components/View3D'));
 
 interface Saved { project: Project; sig: string; layouts: Layout[]; sel: number }
 interface Toast { id: number; msg: string; undo?: () => void }
@@ -40,6 +44,8 @@ export default function App() {
   const [sel, setSel] = useState(init?.sel ?? 0);
   const [pick, setPick] = useState(-1);
   const [showZ, setShowZ] = useState(false);
+  const [view, setView] = useState<'2d' | '3d'>(() => { try { return localStorage.getItem(VIEW_KEY) === '3d' ? '3d' : '2d'; } catch { return '2d'; } });
+  const chooseView = (v: '2d' | '3d') => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } };
   const [progress, setProgress] = useState(0);
   const [searching, setSearching] = useState(false);
   const [status, setStatus] = useState('');
@@ -200,7 +206,11 @@ export default function App() {
             <span className="sp" />
             <button className="btn sm" onClick={undo} disabled={!L?.hist.length} title="Undo (Ctrl+Z)"><Icon name="undo" size={18} /> Undo</button>
             <button className="btn sm" onClick={reset} disabled={!L || layoutDistance(L.P, L.orig) === 0}><Icon name="reset" size={18} /> Reset</button>
-            <label className="chk pill"><input type="checkbox" checked={showZ} onChange={e => setShowZ(e.target.checked)} /> Clearances</label>
+            {view === '2d' && <label className="chk pill"><input type="checkbox" checked={showZ} onChange={e => setShowZ(e.target.checked)} /> Clearances</label>}
+            <div className="seg" role="group" aria-label="View">
+              <button className={view === '2d' ? 'on' : ''} aria-pressed={view === '2d'} onClick={() => chooseView('2d')}>2D plan</button>
+              <button className={view === '3d' ? 'on' : ''} aria-pressed={view === '3d'} onClick={() => chooseView('3d')}>3D view</button>
+            </div>
           </div>
           {(fit.tooBig.length > 0 || fit.used > 0.5) && (
             <div className="warn" role="alert">
@@ -210,8 +220,13 @@ export default function App() {
             </div>
           )}
           <div className="planwrap">
-            <Plan C={C} P={L?.P ?? null} showZones={showZ} selected={pick} bad={E?.bad} style={style} floor={floor} grid={settings.grid}
-              onSelect={setPick} onPreview={preview} onCommit={commit} />
+            {view === '2d'
+              ? <Plan C={C} P={L?.P ?? null} showZones={showZ} selected={pick} bad={E?.bad} style={style} floor={floor} grid={settings.grid}
+                onSelect={setPick} onPreview={preview} onCommit={commit} />
+              : <Suspense fallback={<div className="view3d-fail">Loading the 3D view…</div>}>
+                <View3D C={C} P={L?.P ?? null} palette={style.palette} floor={floorOf(settings)} accent={schemeOf(settings).acc}
+                  selected={pick} bad={E?.bad} onSelect={setPick} />
+              </Suspense>}
             {!project.items.length && (
               <div className="overlay">
                 <p>Your room is empty.</p>
@@ -226,7 +241,9 @@ export default function App() {
               <button className="btn sm" onClick={rotate}><Icon name="rotate" size={18} /> Rotate</button>
               <button className="btn sm" onClick={() => onRemove(pick)}><Icon name="trash" size={18} /> Remove</button>
               <button className="ibtn" onClick={() => setPick(-1)} aria-label="Deselect"><Icon name="close" size={18} /></button>
-            </> : <span className="muted small">Drag pieces to try them elsewhere; wall pieces snap to the nearest wall. Click one to rotate it, or use R and the arrow keys.</span>}
+            </> : <span className="muted small">{view === '3d'
+              ? 'Drag to look around, scroll or pinch to zoom, right-drag to pan. Click a piece to rotate or remove it; move pieces in the 2D plan.'
+              : 'Drag pieces to try them elsewhere; wall pieces snap to the nearest wall. Click one to rotate it, or use R and the arrow keys.'}</span>}
           </div>
           <ScoreCard E={E} />
         </section>

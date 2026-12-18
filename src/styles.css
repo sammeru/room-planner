@@ -195,6 +195,32 @@ svg.plan { width: 100%; max-height: 74vh; display: block; touch-action: none; us
 .it.sel .b, .it.sel .rug { stroke: var(--acc); stroke-width: 4; stroke-dasharray: none }
 .rug { opacity: .75; stroke: #17202b; stroke-opacity: .25; stroke-width: 1 } .rugb { fill: none; stroke: #17202b; stroke-opacity: .25; stroke-dasharray: 3 3 }
 .pil { fill: #fff; stroke: #17202b; stroke-width: 1 } .duv { fill: #fff; opacity: .4 } .dk { fill: #000; opacity: .13 }
+/* Detail on furniture: sheen, cushions, bedding, finishes */
+svg.plan .it:not(.flat), svg.thumb .it { filter: drop-shadow(0 1.6px 1.4px rgb(0 0 0 / .22)) }
+.hi { fill: url(#sheen); pointer-events: none }
+.b2 { stroke: #17202b; stroke-opacity: .3; stroke-width: .8 }
+.mat { fill: #fbfaf6; stroke: #17202b; stroke-opacity: .2; stroke-width: .8 }
+.fold { fill: #fbfaf6; opacity: .92 }
+.seam { fill: none; stroke: #17202b; stroke-opacity: .2; stroke-width: .8 }
+.throw { stroke: #17202b; stroke-opacity: .25; stroke-width: .8 }
+.chair.dk2 { fill: #17202b; opacity: .55 }
+.screen { fill: #1d2430 } .kbd { fill: #e9ecef; stroke: #17202b; stroke-opacity: .3; stroke-width: .6 }
+.glow { fill: #ffd76a; opacity: .3 } .glowdot { fill: #ffe39a; stroke: #17202b; stroke-opacity: .4 } .bulb { fill: #fffbe8 } .shade { stroke: #17202b; stroke-opacity: .35; stroke-width: .8 }
+.pot { fill: #c9774f; stroke: #17202b; stroke-opacity: .3 } .soil { fill: #5a4330 }
+.lf { stroke: #1f3d1d; stroke-opacity: .3; stroke-width: .5 }
+.hit { stroke: transparent }
+.rugband { fill: none; stroke: #17202b; stroke-opacity: .16; stroke-width: 4 }
+.fringe { stroke: #17202b; stroke-opacity: .3; stroke-width: .8 }
+.book { stroke: #17202b; stroke-opacity: .2; stroke-width: .3 }
+.handle { fill: #17202b; opacity: .55 }
+.vase { fill: #fbfaf6; stroke: #17202b; stroke-opacity: .35 }
+.runner { opacity: .75 }
+.tt { fill: #2a5c8a; stroke: #fff; stroke-width: 1.5 } .net.thin { stroke-width: .8 }
+.ball { stroke: #17202b; stroke-opacity: .3; stroke-width: .3 }
+.bkey { fill: #17202b }
+.belt { fill: #26282c }
+.water { fill: #8fd0e6; opacity: .8 }
+.tap { fill: #9aa3ad }
 .dash { fill: none; stroke: #17202b; stroke-opacity: .4; stroke-dasharray: 4 3 }
 .chair { fill: #fff; stroke: #17202b; stroke-width: 1; opacity: .9 }
 .ln { stroke: #17202b; stroke-width: 1; opacity: .45 } .ln.dark { opacity: .8 } .ln.thick { stroke-width: 3 }
@@ -209,3 +235,19 @@ svg.plan { width: 100%; max-height: 74vh; display: block; touch-action: none; us
 .zone { fill: var(--acc); fill-opacity: .12; stroke: var(--acc); stroke-dasharray: 5 4; stroke-width: 1.2; pointer-events: none }
 .dim { fill: var(--mut); text-anchor: middle; font-weight: 600 }
 svg.thumb .it { cursor: inherit }
+
+/* 2D / 3D switch and the 3D view */
+.tools .seg { margin: 0 }
+.seg button.on { background: var(--pn); box-shadow: 0 1px 3px rgb(0 0 0 / .15) }
+.view3d { position: relative; border-radius: var(--r); overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--pn) 70%, #fff) 0%, var(--pn2) 100%) }
+.view3d-canvas { width: 100%; cursor: grab; touch-action: none }
+.view3d-canvas:active { cursor: grabbing }
+.view3d-canvas canvas { display: block }
+.view3d-bar { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap }
+.view3d-bar .btn { background: color-mix(in srgb, var(--pn) 88%, transparent); backdrop-filter: blur(6px) }
+.view3d-fail { display: grid; place-items: center; min-height: 360px; padding: 24px; text-align: center; color: var(--mut) }
+@media (max-width: 600px) {
+  .view3d-bar { top: 8px; right: 8px; gap: 4px }
+  .view3d-bar .btn { min-height: 32px; padding: 0 10px; font-size: 13px }
+}
