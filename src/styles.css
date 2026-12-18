@@ -1,10 +1,10 @@
 :root {
   color-scheme: light dark;
-  --band: #1d3b53;
-  --acc: #ff6b4a;
+  --band: #5c1a33;
+  --acc: #ffb4a2;
   --acc-ink: #17202b;
-  --font-head: 'Manrope', system-ui, sans-serif;
-  --font-body: 'Manrope', system-ui, sans-serif;
+  --font-head: 'Libre Baskerville', Georgia, serif;
+  --font-body: 'Source Serif 4', Georgia, serif;
   --floor: light-dark(#efe1c8, #4a4034);
   --plank: light-dark(#e0cdab, #57493a);
   --bg: light-dark(#f4f2ee, #0f1115);
@@ -17,7 +17,7 @@
   --wall: light-dark(#17202b, #d5dbe2);
   --win: #8fcdf2;
   --shadow: light-dark(0 1px 2px rgb(23 32 43 / .06), 0 1px 2px rgb(0 0 0 / .4));
-  --r: 14px;
+  --r: 12px;
 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }

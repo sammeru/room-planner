@@ -15,12 +15,13 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', scheme: 'harbour', font: 'manrope', floor: 'oak', palette: 'pastel', labels: true, sizes: false, grid: false,
+  theme: 'light', scheme: 'berry', font: 'bookish', floor: 'oak', palette: 'pastel', labels: true, sizes: false, grid: false,
 };
 
 export interface Scheme { id: string; name: string; band: string; acc: string }
 /** Header colour and accent. Accents are light enough for dark text on them. */
 export const SCHEMES: Scheme[] = [
+  { id: 'berry', name: 'Berry', band: '#5c1a33', acc: '#ffb4a2' },
   { id: 'harbour', name: 'Harbour', band: '#1d3b53', acc: '#ff6b4a' },
   { id: 'terracotta', name: 'Terracotta', band: '#7a2e1f', acc: '#f2b134' },
   { id: 'forest', name: 'Forest', band: '#1f3d2b', acc: '#e8a87c' },
@@ -28,7 +29,6 @@ export const SCHEMES: Scheme[] = [
   { id: 'ink', name: 'Ink & lemon', band: '#151515', acc: '#f5e04b' },
   { id: 'ocean', name: 'Deep sea', band: '#0b4f6c', acc: '#ffd166' },
   { id: 'slate', name: 'Slate', band: '#2f3640', acc: '#4cc9f0' },
-  { id: 'berry', name: 'Berry', band: '#5c1a33', acc: '#ffb4a2' },
   { id: 'olive', name: 'Olive grove', band: '#3b3d1f', acc: '#d9b8ff' },
   { id: 'rust', name: 'Desert', band: '#6b3a1e', acc: '#9ad1d4' },
 ];
@@ -36,6 +36,7 @@ export const SCHEMES: Scheme[] = [
 export interface FontPair { id: string; name: string; head: string; body: string; q: string }
 const gf = (...fams: string[]) => fams.map(f => `family=${f}`).join('&');
 export const FONTS: FontPair[] = [
+  { id: 'bookish', name: 'Bookish', head: 'Libre Baskerville', body: 'Source Serif 4', q: gf('Libre+Baskerville:wght@700', 'Source+Serif+4:wght@400;600') },
   { id: 'manrope', name: 'Clean', head: 'Manrope', body: 'Manrope', q: gf('Manrope:wght@400;600;800') },
   { id: 'inter', name: 'Modern', head: 'Inter', body: 'Inter', q: gf('Inter:wght@400;600;800') },
   { id: 'editorial', name: 'Editorial', head: 'Fraunces', body: 'Inter', q: gf('Fraunces:wght@600;800', 'Inter:wght@400;600') },
@@ -44,7 +45,6 @@ export const FONTS: FontPair[] = [
   { id: 'technical', name: 'Technical', head: 'Space Grotesk', body: 'IBM Plex Sans', q: gf('Space+Grotesk:wght@600;700', 'IBM+Plex+Sans:wght@400;600') },
   { id: 'friendly', name: 'Friendly', head: 'Nunito', body: 'Nunito', q: gf('Nunito:wght@400;600;800') },
   { id: 'soft', name: 'Rounded', head: 'Quicksand', body: 'Quicksand', q: gf('Quicksand:wght@400;600;700') },
-  { id: 'bookish', name: 'Bookish', head: 'Libre Baskerville', body: 'Source Serif 4', q: gf('Libre+Baskerville:wght@700', 'Source+Serif+4:wght@400;600') },
   { id: 'retro', name: 'Retro', head: 'Righteous', body: 'Work Sans', q: gf('Righteous', 'Work+Sans:wght@400;600') },
   { id: 'blueprint', name: 'Blueprint', head: 'JetBrains Mono', body: 'JetBrains Mono', q: gf('JetBrains+Mono:wght@400;600;800') },
   { id: 'readable', name: 'Easy reading', head: 'Lexend', body: 'Atkinson Hyperlegible', q: gf('Lexend:wght@600;800', 'Atkinson+Hyperlegible:wght@400;700') },
@@ -83,7 +83,8 @@ export const fontOf = (s: Settings) => find(FONTS, s.font);
 export const floorOf = (s: Settings) => find(FLOORS, s.floor);
 export const paletteOf = (s: Settings) => find(PALETTES, s.palette);
 
-const KEY = 'room-planner-settings-v1';
+// v2: the house style became Berry + Bookish in light mode; older saved choices are dropped.
+const KEY = 'room-planner-settings-v2';
 export function loadSettings(): Settings {
   try { return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULT_SETTINGS; }
 }
